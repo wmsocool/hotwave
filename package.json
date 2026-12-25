@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "agent": "node server/index.js",
     "collect": "node server/index.js --once",
+    "collect:static": "node server/export-static.js",
     "start": "node server/index.js",
     "test": "node --test tests/*.test.js"
   },

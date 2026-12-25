@@ -53,6 +53,73 @@ export function safeLink(value) {
   }
 }
 
+function chinaMonth(value) {
+  if (!value) return ''
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit',
+  }).formatToParts(new Date(value))
+  const year = parts.find((part) => part.type === 'year')?.value
+  const month = parts.find((part) => part.type === 'month')?.value
+  return year && month ? `${year}-${month}` : ''
+}
+
+function normalizeItem(item, type = 'all') {
+  if (!item || typeof item.id !== 'string' || !item.id.trim() || typeof item.title !== 'string' || !item.title.trim()
+    || !['news', 'video', 'weibo', 'message'].includes(item.type) || (type !== 'all' && item.type !== type)) {
+    throw new Error('热榜条目缺少有效的 ID、标题或分类')
+  }
+  return {
+    id: item.id,
+    type: item.type,
+    title: item.title,
+    image: safeLink(item.image),
+    images: Array.isArray(item.images) ? item.images.map(safeLink).filter(Boolean) : [],
+    ratio: Number.isFinite(item.ratio) && item.ratio > 0 ? Math.min(2, Math.max(0.65, item.ratio)) : 1.2,
+    source: typeof item.source === 'string' && item.source.trim() ? item.source : '来源未标注',
+    heat: Number.isFinite(item.heat) && item.heat >= 0 ? item.heat : null,
+    duration: typeof item.duration === 'string' ? item.duration : '',
+    summary: typeof item.summary === 'string' ? item.summary : '',
+    url: safeLink(item.url),
+    videoUrl: safeLink(item.videoUrl),
+    content: typeof item.content === 'string' ? item.content : '',
+    contentScope: item.contentScope,
+    publishedAt: item.publishedAt,
+    aiGenerated: Boolean(item.ai),
+  }
+}
+
+let staticFeedPromise
+async function fetchStaticFeed(signal) {
+  if (!staticFeedPromise) {
+    const url = new URL(`${import.meta.env.BASE_URL}hot-feed.json`, document.baseURI)
+    staticFeedPromise = fetch(url, { signal, headers: { Accept: 'application/json' } })
+      .then((response) => {
+        if (!response.ok) throw new Error(`静态热榜请求失败：${response.status}`)
+        return response.json()
+      })
+      .then((data) => {
+        if (!Array.isArray(data?.items)) throw new Error('静态热榜文件格式不正确')
+        return data
+      })
+      .catch((error) => {
+        staticFeedPromise = null
+        throw error
+      })
+  }
+  return staticFeedPromise
+}
+
+async function fetchStaticPage({ month, type, cursor, signal }) {
+  const data = await fetchStaticFeed(signal)
+  const filtered = data.items
+    .filter((item) => (type === 'all' || item.type === type)
+      && chinaMonth(item.publishedAt || item.firstSeenAt) === month)
+    .map((item) => normalizeItem(item, type))
+  const start = Number(cursor ?? 0)
+  const end = start + 10
+  return { items: filtered.slice(start, end), nextCursor: end < filtered.length ? String(end) : null }
+}
+
 export async function fetchFeed({ month, type, cursor, signal }) {
   if (isDemo) {
     const filtered = type === 'all' ? demoItems : demoItems.filter((item) => item.type === type)
@@ -60,6 +127,7 @@ export async function fetchFeed({ month, type, cursor, signal }) {
     const end = start + (type === 'all' ? 10 : 6)
     return { items: filtered.slice(start, end), nextCursor: end < filtered.length ? String(end) : null }
   }
+  if (import.meta.env.VITE_FEED_MODE === 'static') return fetchStaticPage({ month, type, cursor, signal })
 
   const url = new URL(endpoint, window.location.href)
   url.searchParams.set('month', month)
@@ -74,30 +142,5 @@ export async function fetchFeed({ month, type, cursor, signal }) {
   if (!Array.isArray(data?.items) || !(data.nextCursor === null || typeof data.nextCursor === 'string')) {
     throw new Error('热榜接口返回格式不正确')
   }
-
-  const items = data.items.map((item) => {
-    if (!item || typeof item.id !== 'string' || !item.id.trim() || typeof item.title !== 'string' || !item.title.trim()
-      || !['news', 'video', 'weibo', 'message'].includes(item.type) || (type !== 'all' && item.type !== type)) {
-      throw new Error('热榜条目缺少有效的 ID、标题或分类')
-    }
-    return {
-      id: item.id,
-      type: item.type,
-      title: item.title,
-      image: safeLink(item.image),
-      images: Array.isArray(item.images) ? item.images.map(safeLink).filter(Boolean) : [],
-      ratio: Number.isFinite(item.ratio) && item.ratio > 0 ? Math.min(2, Math.max(0.65, item.ratio)) : 1.2,
-      source: typeof item.source === 'string' && item.source.trim() ? item.source : '来源未标注',
-      heat: Number.isFinite(item.heat) && item.heat >= 0 ? item.heat : null,
-      duration: typeof item.duration === 'string' ? item.duration : '',
-      summary: typeof item.summary === 'string' ? item.summary : '',
-      url: safeLink(item.url),
-      videoUrl: safeLink(item.videoUrl),
-      content: typeof item.content === 'string' ? item.content : '',
-      contentScope: item.contentScope,
-      publishedAt: item.publishedAt,
-      aiGenerated: Boolean(item.ai),
-    }
-  })
-  return { items, nextCursor: data.nextCursor }
+  return { items: data.items.map((item) => normalizeItem(item, type)), nextCursor: data.nextCursor }
 }

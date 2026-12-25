@@ -1,6 +1,9 @@
 name: Deploy Hotwave to GitHub Pages
 
 on:
+  schedule:
+    # GitHub Actions cron uses UTC. Run at 17 minutes past every hour.
+    - cron: '17 * * * *'
   push:
     branches: [main, master]
   workflow_dispatch:
@@ -30,12 +33,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Build static feed from public sources
+        run: npm run collect:static
+        env:
+          AGENT_INTERVAL_MINUTES: 60
+          AGENT_MEDIA_ENABLED: true
+          AGENT_MEDIA_MAX_ITEMS: 30
+          AGENT_AI_ENABLED: false
+
       - name: Build static site
         run: npm run build
         env:
-          # GitHub Pages cannot run the Node collector, so Pages uses the
-          # self-contained demo feed instead of calling /api/hot-feed.
-          VITE_FEED_MODE: demo
+          # The scheduled collector exports public/hot-feed.json for Pages.
+          VITE_FEED_MODE: static
           # Relative assets work for both username.github.io and project pages.
           VITE_BASE_PATH: ./
 
