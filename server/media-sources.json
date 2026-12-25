@@ -1,0 +1,48 @@
+[
+  {
+    "id": "nasa-image-of-day",
+    "name": "NASA·每日图像",
+    "enabled": true,
+    "adapter": "rss",
+    "type": "news",
+    "url": "https://www.nasa.gov/rss/dyn/lg_image_of_the_day.rss",
+    "detailHosts": ["www.nasa.gov"],
+    "maxItems": 20,
+    "maxDetails": 12
+  },
+  {
+    "id": "flickr-public",
+    "name": "Flickr·公共照片",
+    "enabled": false,
+    "adapter": "rss",
+    "type": "news",
+    "url": "https://www.flickr.com/services/feeds/photos_public.gne?tags=nature,space&tagmode=any&format=rss_200",
+    "detailHosts": ["www.flickr.com"],
+    "maxItems": 30,
+    "maxDetails": 0
+  },
+  {
+    "id": "bbc-video",
+    "name": "BBC News·视频",
+    "enabled": false,
+    "adapter": "rss",
+    "type": "video",
+    "url": "https://feeds.bbci.co.uk/news/video_and_audio/news_front_page/rss.xml",
+    "detailHosts": ["www.bbc.co.uk", "www.bbc.com"],
+    "maxItems": 20,
+    "maxDetails": 8
+  },
+  {
+    "id": "video-rss",
+    "name": "视频·授权 RSS",
+    "enabled": false,
+    "adapter": "rss",
+    "type": "video",
+    "urlEnv": "MEDIA_VIDEO_RSS_URL",
+    "tokenEnv": "MEDIA_VIDEO_RSS_TOKEN",
+    "url": "",
+    "detailHosts": [],
+    "maxItems": 30,
+    "maxDetails": 0
+  }
+]
